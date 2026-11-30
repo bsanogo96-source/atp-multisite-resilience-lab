@@ -1,0 +1,29 @@
+
+# Secrets et variables d'environnement
+.env
+.env.*
+!.env.example
+
+# Clés privées et certificats
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Sauvegardes et bases de données
+*.sql
+*.sql.gz
+*.dump
+*.bak
+
+# Journaux
+*.log
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.venv/
