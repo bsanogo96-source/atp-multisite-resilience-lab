@@ -18,29 +18,60 @@
    sudo /usr/local/bin/demo-pca.sh panne
 
 Ce script vérifie l'intégrité du dernier dump SQL, désactive immédiatement la tâche cron (protection anti-Split-Brain), démarre les conteneurs MariaDB et Nextcloud locaux, restaure la base et réindexe les fichiers via occ files:scan --all.
+
+
 4. Bascule de la résolution DNS interne sur SRV-SAMBA-DC1-DB :
 samba-tool dns update 127.0.0.1 atp.local cloud A 172.16.10.20 192.168.10.20 -U administrator
-3. Procédure de retour à la normale (Failback)
+
+
+## 3. Procédure de retour à la normale (Failback)
 Une fois le Datacenter rétabli et isolé des écritures utilisateurs :
 sudo /usr/local/bin/demo-pca.sh retour
 samba-tool dns update 127.0.0.1 atp.local cloud A 192.168.10.20 172.16.10.20 -U administrator
-4. Bascule PRA majeur sur Monaco (Sinistre total du siège de Londres)
+
+
+
+## 4. Bascule PRA majeur sur Monaco (Sinistre total du siège de Londres)
 En cas de perte complète du siège de Londres, les serveurs dormants de Monaco (SRV-SAMBA-DC3 en .13, SRV-DOCKER-PRA en .22, SRV-RDP-PRA en .23) exploitent le même plan d'adressage 192.168.10.0/24 via l'extension VPN L2 :
 sudo /usr/local/bin/demo-pra.sh activer
-2. **Enregistrez le fichier (`Commit`)**
-   * Cliquez sur le bouton vert **Commit changes...** en haut à droite[cite: 63].
-   * Dans la fenêtre qui s'ouvre, cliquez à nouveau sur **Commit changes** (vérifiez simplement que l'option *Commit directly to the `feature/pca-pra` branch* est cochée).
-   * *Vérification :* Vous revenez sur la page du dossier `docs/` et le fichier `04-procedure-pra.md` apparaît dans la liste.
+#### 2. `scripts/pca-londres/pca-sync.sh`
 
-3. **Créez les 3 scripts dans la même branche `feature/pca-pra`**
-   Revenez à la racine du dépôt (cliquez sur **atp-multisite-resilience-lab** tout en haut à gauche[cite: 63]), vérifiez que le sélecteur affiche toujours `feature/pca-pra`, puis cliquez sur **Add file → Create new file** pour chacun des trois scripts (en faisant **Commit changes...** après chaque fichier) :
-   * `scripts/pca-londres/pca-sync.sh`
-   * `scripts/pca-londres/demo-pca.sh`
-   * `scripts/pra-monaco/demo-pra.sh`
+```bash
+#!/usr/bin/env bash
+# ==============================================================================
+# Script : pca-sync.sh
+# Rôle   : Réplication asynchrone Nextcloud (MariaDB + Data) depuis le Datacenter
+#          vers le nœud de secours PCA de Londres (Exécution cron toutes les 15 min)
+# ==============================================================================
+set -euo pipefail
 
-4. **Fusionnez la branche `feature/pca-pra` dans `develop`**
-   * Une fois les 4 fichiers enregistrés, cliquez sur l'onglet **Pull requests** en haut[cite: 63], puis sur **New pull request**.
-   * Sélectionnez **base: `develop`** ← **compare: `feature/pca-pra`**.
-   * Cliquez sur **Create pull request**, puis sur **Merge pull request** et **Confirm merge**.
+LOCK_FILE="/var/lock/atp-pca-sync.lock"
+REMOTE_HOST="172.16.10.20"
+REMOTE_USER="pca-sync"
+BACKUP_DIR="/srv/pca/dumps"
+DATA_DEST="/srv/pca/nextcloud_data"
+RETENTION_DAYS=7
+TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 
-Il ne vous restera ensuite plus qu'à répéter cette même mécanique pour les branches `feature/docker-nextcloud` (2 fichiers) et `feature/security-monitoring` (2 fichiers), puis à fusionner `develop` vers `main`.
+exec 9>"$LOCK_FILE"
+if ! flock -n 9; then
+  echo "[WARN] $(date -Is) - Une synchronisation PCA est déjà en cours. Abandon."
+  exit 1
+fi
+
+mkdir -p "$BACKUP_DIR" "$DATA_DEST"
+
+echo "[INFO] $(date -Is) - Début du dump transactionnel MariaDB depuis $REMOTE_HOST..."
+ssh -o BatchMode=yes -o ConnectTimeout=10 "${REMOTE_USER}@${REMOTE_HOST}" \
+  "docker exec nextcloud-db mysqldump --single-transaction --quick --lock-tables=false -u root -p\"\${MYSQL_ROOT_PASSWORD}\" nextcloud" \
+  | gzip > "${BACKUP_DIR}/nextcloud_${TIMESTAMP}.sql.gz"
+
+ln -sf "${BACKUP_DIR}/nextcloud_${TIMESTAMP}.sql.gz" "${BACKUP_DIR}/latest.sql.gz"
+
+echo "[INFO] $(date -Is) - Synchronisation différentielle des fichiers Nextcloud..."
+rsync -az --delete "${REMOTE_USER}@${REMOTE_HOST}:/srv/docker/nextcloud/data/" "${DATA_DEST}/"
+
+echo "[INFO] $(date -Is) - Purge des dumps de plus de ${RETENTION_DAYS} jours..."
+find "$BACKUP_DIR" -name "nextcloud_*.sql.gz" -type f -mtime +${RETENTION_DAYS} -delete
+
+echo "[OK] $(date -Is) - Synchronisation PCA terminée avec succès."
