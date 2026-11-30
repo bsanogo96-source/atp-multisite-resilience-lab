@@ -62,3 +62,15 @@ sudo /usr/local/bin/demo-pca.sh panne
 # Revenir à l'état nominal une fois le Datacenter rétabli (Failback)
 sudo /usr/local/bin/demo-pca.sh retour
 
+
+---
+
+## Aperçu de l'Architecture & Validations Expérimentales
+
+### Topologie Multi-Sites (Lab EVE-NG)
+![Architecture physique multi-sites](docs/assets/01-architecture-physique.png)
+
+### Haute Disponibilité pfSense CARP & Test de Basculement
+| État CARP MASTER / BACKUP (Londres) | Test de basculement (Failover) |
+| :---: | :---: |
+| ![Haute disponibilité CARP](docs/assets/02-ha-carp-pfsense.png) | ![Test de basculement](docs/assets/03-test-basculement-failover.png) |
