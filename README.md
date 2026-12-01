@@ -87,5 +87,5 @@ Bien que la redondance périmétrique (cluster pfSense CARP) et applicative (PCA
 3. **Renforcement IAM & Infrastructure as Code** : intégration d'une authentification multi-facteurs (**MFA**) sur l'accès OpenVPN / Bastion VDI et automatisation complète du provisionnement via **Ansible**.
 
 
-
+📄 **Dossier complet :** [Consulter le Dossier d'Architecture Technique (PDF)](docs/Dossier-Architecture-Technique-ATP.pdf)
 
