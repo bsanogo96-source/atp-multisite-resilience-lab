@@ -74,3 +74,18 @@ sudo /usr/local/bin/demo-pca.sh retour
 | État CARP MASTER / BACKUP (Londres) | Test de basculement (Failover) |
 | :---: | :---: |
 | ![Haute disponibilité CARP](docs/assets/02-ha-carp-pfsense.png) | ![Test de basculement](docs/assets/03-test-basculement-failover.png) |
+
+
+---
+
+## 5. Perspectives d'Évolution & Réduction des SPOF
+
+Bien que la redondance périmétrique (cluster pfSense CARP) et applicative (PCA Londres / PRA Monaco) soit validée, plusieurs axes d'amélioration sont identifiés pour un passage en production critique :
+
+1. **Élimination des SPOF de commutation (Couche 2)** : les switches uniques présents sur chaque site constituent un point de défaillance unique matériel. La cible consiste à déployer une paire de switches cœur en **Stacking / MLAG** avec agrégation de liens **LACP (IEEE 802.3ad)** vers les pare-feux CARP et teaming NIC côté serveurs.
+2. **Remédiation SOC automatisée (Active Response)** : couplage des règles critiques Wazuh (`rule id 100201`) avec l'API/tables d'aliases pfSense pour bannir dynamiquement toute IP source en cas d'attaque par force brute.
+3. **Renforcement IAM & Infrastructure as Code** : intégration d'une authentification multi-facteurs (**MFA**) sur l'accès OpenVPN / Bastion VDI et automatisation complète du provisionnement via **Ansible**.
+
+
+
+
